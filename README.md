@@ -2,7 +2,7 @@
 
 A small Windows program that opens websites your internet provider blocks. You install it once and it finds the settings that suit your connection by itself.
 
-I made it because my friends and I kept having problems with GoodbyeDPI: some websites were slow or didn't load properly. So I built my own.
+Some people in our community had problems with GoodbyeDPI: certain websites were slow or didn't load properly. Tenki's Unblock was made to solve that.
 
 ## Download
 
