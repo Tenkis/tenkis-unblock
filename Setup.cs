@@ -17,7 +17,7 @@ using Microsoft.Win32;
 
 public static class Setup
 {
-    const string Name = "TenkisUnblock", Title = "Tenki's Unblock", Version = "1.1";
+    const string Name = "TenkisUnblock", Title = "Tenki's Unblock", Version = "1.2";
     const string TrayName = Name + "Tray", StartupKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + Name;
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Name);

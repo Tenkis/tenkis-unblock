@@ -72,7 +72,7 @@ public sealed class Tray : ApplicationContext
             on = new Icon(s, SystemInformation.SmallIconSize);
         off = Gray(on);
 
-        turn.Click += async (o, e) => await Turn(State() != ServiceControllerStatus.Running);
+        turn.Click += async (o, e) => { bool start = State() != ServiceControllerStatus.Running; if (await Turn(start) && start) Say("It is on. " + Restart); };
         autostart.Click += (o, e) => SetAutostart(!autostart.Checked);
         report.Click += (o, e) => Report();
         exit.Click += (o, e) => Exit();
@@ -102,8 +102,14 @@ public sealed class Tray : ApplicationContext
     async void Open()
     {
         if (State() == ServiceControllerStatus.Stopped && !WindowOpen && !await Turn(true)) return;
-        icon.ShowBalloonTip(5000, Title, "It is on. Click this icon to turn it off.", ToolTipIcon.None);
+        Say("It is on. Click this icon to turn it off. " + Restart);
     }
+
+    // Windows forgets the provider's wrong addresses when the service starts, but browsers have their
+    // own memory and keep them for some minutes.
+    const string Restart = "If a site still doesn't open, restart your browser.";
+
+    void Say(string text) { icon.ShowBalloonTip(5000, Title, text, ToolTipIcon.None); }
 
     async void Exit()
     {

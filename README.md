@@ -6,7 +6,7 @@ Some people in our community had problems with GoodbyeDPI: certain websites were
 
 ## Download
 
-1. Open [Releases](https://github.com/Tenkis/tenkis-unblock/releases) and download `TenkisUnblock-Setup-1.1.exe`.
+1. Open [Releases](https://github.com/Tenkis/tenkis-unblock/releases) and download the newest `TenkisUnblock-Setup` file.
 2. Open it and accept the administrator prompt.
 3. Press **1** or **2**:
    - **1, always on:** it starts with Windows and works in the background. An icon next to the clock lets you turn it off and on.
@@ -68,6 +68,8 @@ You don't need to write down which sites failed. The program notices them while 
 
 The program doesn't send the report by itself. The report has your answers, the test results, the names of sites that failed or needed their own method, your Windows build number and the program's version. It doesn't have your name or IP address. Issues on GitHub are public, so read the report before you submit it and delete any line you don't want to share.
 
+**Watch out for fake help.** Strangers may answer your report with a "fix". I will never ask you to paste a command into PowerShell or to download a file from anywhere except [Releases](https://github.com/Tenkis/tenkis-unblock/releases). Such a command can infect your computer.
+
 ## Good to know
 
 - **This is not a VPN.** It doesn't hide your IP address, and your provider can still see which sites you connect to.
@@ -77,7 +79,7 @@ The program doesn't send the report by itself. The report has your answers, the 
 
 ## If something doesn't work
 
-- **A site still doesn't open:** wait a few seconds and reload the page. If that doesn't help, close your browser completely and open it again, because it may remember the old address.
+- **A site still doesn't open after you turn the program on:** close your browser completely and open it again. Browsers can remember the wrong address from before for about five minutes. If the browser was closed, wait a few seconds and reload the page.
 - **A game complains:** some anti-cheat systems don't like the WinDivert driver, and it stays loaded until the next restart. Untick **Start with Windows** and restart your computer before you play, or uninstall the program.
 - **Your antivirus shows a warning:** WinDivert is often flagged because it can change network packets. All the code is here, and you can build the program yourself (see below).
 

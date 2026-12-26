@@ -1493,7 +1493,7 @@ public static class SelfTest
                 report.AppendLine(DnsClient.ServerNames[i] + ": " + (DnsEngine.Query(DnsQuery(Controls[0]), DnsClient.Servers[i], 2000) != null ? "answers" : "no answer"));
 
             // Keep only the sites that still do not open; the others were passing problems.
-            var again = ForEach(failed.Keys.ToArray(), k => { IPAddress ip = Resolve(k); return ip == null ? NoAddress : Connect(k, ip, site, BypassMethod.Parse(methodFor(k))); });
+            var again = ForEach(failed.Keys.ToArray(), k => { IPAddress ip = Resolve(k); return ip == null ? NoAddress : ConnectTwice(k, ip, site, BypassMethod.Parse(methodFor(k))); });
             string[] still = failed.Keys.Where(k => !Ok(again[k])).ToArray();
             ReportList("Did not open while in use", still.Select(k => k + " (" + failed[k] + ")").ToArray());
             if (failed.Count > still.Length) report.AppendLine("Failed earlier but open now: " + (failed.Count - still.Length) + " sites");
@@ -1501,7 +1501,7 @@ public static class SelfTest
             var ips = ForEach(hosts, Resolve);
 
             lock (unreachable) unreachable.Clear();
-            var plain = TrySites(site, none, "none", ips);
+            var plain = TrySites(site, none, "none", ips, k => true);
             var wrong = hosts.Where(h => !Ok(providerDns[h])).Select(h => h + (providerDns[h] == NoAddress ? " (no address)" : Ok(plain[h]) ? " (wrong address)" : " (unclear)")).ToArray();
             ReportList("Blocked by the provider's DNS", wrong);
             if (!Controls.Any(k => Ok(plain[k])))
@@ -1509,7 +1509,7 @@ public static class SelfTest
             var blocked = sites.Where(s => ips[s] != null && !Ok(plain[s]) && !unreachable.Contains(s)).ToArray();
             ReportList("Blocked by address, no method can help", unreachable.ToArray());
             ReportList("Blocked by site name, or down", blocked);
-            var bestResult = TryMethods(site, sites, ips, true);
+            var bestResult = TryMethods(site, sites, ips, plain);
             if (!dnsWorks) return Result(4, "DNS does not work");
             if (Best == null) return Result(2, "no working method found");
             // The program is still useful then: the sites blocked by DNS do open.
@@ -1524,9 +1524,11 @@ public static class SelfTest
     }
 
     // Sets Best to the method that opens the most sites and returns its results.
-    // all: go on after a method that opens every site, and write everything in the report.
-    static Dictionary<string, string> TryMethods(SiteEngine site, string[] sites, Dictionary<string, IPAddress> ips, bool all)
+    // plain: the results without a method. With them it goes on after a method that opens every site,
+    // and writes everything in the report. null: it only needs a method, as fast as possible.
+    static Dictionary<string, string> TryMethods(SiteEngine site, string[] sites, Dictionary<string, IPAddress> ips, Dictionary<string, string> plain)
     {
+        bool all = plain != null;
         // Waiting for unreachable sites again with every method would only take time.
         lock (unreachable) foreach (string k in unreachable.Except(Controls).ToArray()) ips.Remove(k);
         sites = sites.Where(k => ips.ContainsKey(k) && ips[k] != null).ToArray();
@@ -1535,7 +1537,8 @@ public static class SelfTest
         Dictionary<string, string> bestResult = null;
         foreach (string name in Methods)
         {
-            var result = TrySites(site, BypassMethod.Parse(name), all ? name : null, ips);
+            // Sites that are not blocked should open with every method, so check those again.
+            var result = all ? TrySites(site, BypassMethod.Parse(name), name, ips, k => Ok(plain[k])) : TrySites(site, BypassMethod.Parse(name), null, ips);
             if (!Controls.All(k => Ok(result[k]))) continue;
             int score = sites.Count(k => Ok(result[k]));
             if (score > bestScore) { bestScore = score; Best = name; bestResult = result; }
@@ -1551,7 +1554,7 @@ public static class SelfTest
         var ips = ForEach(Sites.Concat(Controls).ToArray(), Resolve);
         var plain = TrySites(site, BypassMethod.Parse("none"), null, ips);
         if (!Controls.Any(k => Ok(plain[k]))) return null;
-        TryMethods(site, Sites, ips, false);
+        TryMethods(site, Sites, ips, null);
         return Best ?? "none";
     }
 
@@ -1625,7 +1628,7 @@ public static class SelfTest
         {
             byte[] r = DnsEngine.Query(DnsQuery(host), new IPEndPoint(server, 53), 2000);
             string ip = r == null ? null : FirstA(r);
-            if (ip != null) return Connect(host, IPAddress.Parse(ip));
+            if (ip != null) return ip == BlockPage ? Connect(host, IPAddress.Parse(ip)) : ConnectTwice(host, IPAddress.Parse(ip));
         }
         return NoAddress;
     }
@@ -1689,10 +1692,11 @@ public static class SelfTest
     const string NoAddress = "FAIL NoAddress";
     static bool Ok(string result) { return result.StartsWith("OK"); }
 
-    // name: the title for the report, or null to print nothing.
-    static Dictionary<string, string> TrySites(SiteEngine site, BypassMethod method, string name, Dictionary<string, IPAddress> ips)
+    // name: the title for the report, or null to print nothing. twice: sites that get a second try.
+    static Dictionary<string, string> TrySites(SiteEngine site, BypassMethod method, string name, Dictionary<string, IPAddress> ips, Func<string, bool> twice = null)
     {
-        var results = ForEach(ips.Keys.ToArray(), h => ips[h] == null ? NoAddress : Connect(h, ips[h], site, method));
+        var results = ForEach(ips.Keys.ToArray(), h => ips[h] == null ? NoAddress
+            : twice != null && twice(h) ? ConnectTwice(h, ips[h], site, method) : Connect(h, ips[h], site, method));
         if (name != null)
         {
             Console.WriteLine("--- " + name);
@@ -1702,6 +1706,16 @@ public static class SelfTest
                 failed.Length == 0 ? "" : ", not: " + string.Join(", ", failed)));
         }
         return results;
+    }
+
+    // For the report: a lost packet or a busy server must not look like a block.
+    static string ConnectTwice(string host, IPAddress ip, SiteEngine site = null, BypassMethod method = null)
+    {
+        string result = Connect(host, ip, site, method);
+        if (Ok(result)) return result;
+        Thread.Sleep(500);
+        lock (unreachable) unreachable.Remove(host);
+        return Connect(host, ip, site, method);
     }
 
     // Needs a valid certificate and an HTTP answer, so a block page or a reset counts as a failure.
@@ -1843,7 +1857,7 @@ public static class Window
     static readonly ConcurrentQueue<string> news = new ConcurrentQueue<string>();
     const string WindowName = @"Global\TenkisUnblockWindow";
 
-    public const string Version = "1.1";
+    public const string Version = "1.2";
     const string ReportPage = "https://github.com/Tenkis/tenkis-unblock/issues/new?title=";
 
     const string Intro = @"
@@ -1958,9 +1972,10 @@ public static class Window
     static void WriteReport()
     {
         Console.WriteLine("   Nothing is sent now. You see the report first and post it yourself.\n");
-        bool works = Ask("Does it work for you? (y/n)").StartsWith("y", StringComparison.OrdinalIgnoreCase);
-        string provider = Ask("Your internet provider");
-        string comment = Ask((works ? "Comments or ideas" : "What is the problem?") + " (Enter to skip)");
+        bool works = Ask("Does it work for you? (y/n)", "Please type y or n.",
+            a => a.StartsWith("y", StringComparison.OrdinalIgnoreCase) || a.StartsWith("n", StringComparison.OrdinalIgnoreCase)).StartsWith("y", StringComparison.OrdinalIgnoreCase);
+        string provider = Ask("Your internet provider", "Please type the company you get your internet from.", a => a.Any(char.IsLetter));
+        string comment = Ask(works ? "Comments or ideas (Enter to skip)" : "Which site or what problem? (Enter to skip)");
 
         Console.WriteLine("\n   Testing your connection. This can take a minute or two...\n");
         string own = AppDomain.CurrentDomain.BaseDirectory, method;
@@ -2011,11 +2026,18 @@ public static class Window
             Process.Start("explorer.exe", "\"" + ReportPage + (works ? "Works" : "Does%20not%20work") + "\"");
     }
 
-    static string Ask(string question)
+    // valid: asks again, after the hint, until the answer is valid.
+    static string Ask(string question, string hint = null, Func<string, bool> valid = null)
     {
-        Console.Write("   " + question + ": ");
-        string answer = (Console.ReadLine() ?? "").Trim();
-        return answer == "" ? "-" : answer;
+        for (; ; )
+        {
+            Console.Write("   " + question + ": ");
+            string answer = Console.ReadLine();
+            if (answer == null) return "-";  // the window is closing
+            answer = answer.Trim();
+            if (valid == null || valid(answer)) return answer == "" ? "-" : answer;
+            Console.WriteLine("   " + hint);
+        }
     }
 
     static void Copy(string text)
