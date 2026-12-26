@@ -1376,7 +1376,7 @@ public sealed class Finder
     }
 }
 
-// The sites FailureWatcher found, in a file next to the program. Only for the feedback report.
+// The sites FailureWatcher found, in a file next to the program. Only for the report.
 public sealed class FailedSites
 {
     public const string FileName = "failed-sites.txt";
@@ -1459,7 +1459,7 @@ public static class SelfTest
     // Sites whose server could not even be reached, so the site name was never sent.
     static readonly HashSet<string> unreachable = new HashSet<string>();
 
-    // Short summary of the last test, for the feedback report. No personal names, no IP addresses.
+    // Short summary of the last test, for the report. No personal names, no IP addresses.
     public static string Report { get { return report.ToString(); } }
     static readonly StringBuilder report = new StringBuilder();
 
@@ -1843,8 +1843,8 @@ public static class Window
     static readonly ConcurrentQueue<string> news = new ConcurrentQueue<string>();
     const string WindowName = @"Global\TenkisUnblockWindow";
 
-    public const string Version = "1.0";
-    const string FeedbackPage = "https://github.com/Tenkis/tenkis-unblock/issues/new?title=";
+    public const string Version = "1.1";
+    const string ReportPage = "https://github.com/Tenkis/tenkis-unblock/issues/new?title=";
 
     const string Intro = @"
   ============================================================
@@ -1913,7 +1913,7 @@ public static class Window
         Console.WriteLine("   Keep this window open. Close it to stop.");
         if (pausedService)
             Console.WriteLine("   The background service takes over again when you close this window.");
-        Console.WriteLine("   To tell me if it works for you, or to share an idea, open \"Send feedback\".");
+        Console.WriteLine("   If something does not work, open \"Report a problem\" in the Start menu.");
         Console.WriteLine();
     }
 
@@ -1936,8 +1936,8 @@ public static class Window
     // report. The user posts it on GitHub; the program itself sends nothing.
     public static int Feedback()
     {
-        Console.Title = "Tenki's Unblock - feedback";
-        Console.WriteLine("\n   Tenki's Unblock  -  feedback\n");
+        Console.Title = "Tenki's Unblock - report a problem";
+        Console.WriteLine("\n   Tenki's Unblock  -  report a problem\n");
         bool first;
         using (var window = new Mutex(true, WindowName, out first))
         {
@@ -1960,7 +1960,7 @@ public static class Window
         Console.WriteLine("   Nothing is sent now. You see the report first and post it yourself.\n");
         bool works = Ask("Does it work for you? (y/n)").StartsWith("y", StringComparison.OrdinalIgnoreCase);
         string provider = Ask("Your internet provider");
-        string comment = Ask("Comments or ideas (Enter to skip)");
+        string comment = Ask((works ? "Comments or ideas" : "What is the problem?") + " (Enter to skip)");
 
         Console.WriteLine("\n   Testing your connection. This can take a minute or two...\n");
         string own = AppDomain.CurrentDomain.BaseDirectory, method;
@@ -1998,17 +1998,17 @@ public static class Window
             "Tenki's Unblock " + Version + ", Windows build " + SelfTest.WindowsBuild + ", method " + method,
             "Sites with their own method: " + (found.Count == 0 ? "(none)" : string.Join(", ", found.Select(x => x.Key + " " + x.Value))),
             test + "```", "");
-        string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "feedback.txt");
+        string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "report.txt");
         File.WriteAllText(file, text, new UTF8Encoding(true));
         Copy(text);
 
         Console.WriteLine(text);
-        Console.WriteLine("   The report is copied, and saved as feedback.txt next to the program.");
-        Console.WriteLine("   Press Enter to open the feedback page on GitHub, then press Ctrl+V there and");
+        Console.WriteLine("   The report is copied, and saved as report.txt next to the program.");
+        Console.WriteLine("   Press Enter to open the report page on GitHub, then press Ctrl+V there and");
         Console.WriteLine("   submit it. Press any other key to close.\n");
         if (Console.ReadKey(true).Key == ConsoleKey.Enter)
             // Through Explorer, so the browser does not run as administrator.
-            Process.Start("explorer.exe", "\"" + FeedbackPage + (works ? "Works" : "Does%20not%20work") + "\"");
+            Process.Start("explorer.exe", "\"" + ReportPage + (works ? "Works" : "Does%20not%20work") + "\"");
     }
 
     static string Ask(string question)
@@ -2065,7 +2065,7 @@ public static class Window
         Console.ForegroundColor = ConsoleColor.Red;
         Console.WriteLine("   " + message);
         Console.ResetColor();
-        if (canReport) Console.WriteLine("   Open \"Send feedback\" to report this problem, so it can be fixed.");
+        if (canReport) Console.WriteLine("   Open \"Report a problem\" in the Start menu, so it can be fixed.");
         Console.WriteLine("   Press any key to close.");
         if (!Console.IsInputRedirected) Console.ReadKey(true);
         return 1;

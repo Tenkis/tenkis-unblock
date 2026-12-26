@@ -6,17 +6,27 @@ Some people in our community had problems with GoodbyeDPI: certain websites were
 
 ## Download
 
-1. Open [Releases](https://github.com/Tenkis/tenkis-unblock/releases) and download `TenkisUnblock-Setup-1.0.exe`.
+1. Open [Releases](https://github.com/Tenkis/tenkis-unblock/releases) and download `TenkisUnblock-Setup-1.1.exe`.
 2. Open it and accept the administrator prompt.
 3. Press **1** or **2**:
-   - **1, always on:** it starts with Windows and works in the background.
+   - **1, always on:** it starts with Windows and works in the background. An icon next to the clock lets you turn it off and on.
    - **2, only when you open it:** it works while its window is open.
 
 If Windows shows a blue warning, click **More info > Run anyway**. The warning appears because the program isn't signed.
 
 Close GoodbyeDPI, zapret and similar tools first. You don't need them at the same time.
 
-You need Windows 10 or 11 (64-bit) on an Intel or AMD processor. To remove the program, open **Settings > Apps > Installed apps**.
+You need Windows 10 or 11 (64-bit) on an Intel or AMD processor.
+
+## Turn it off or on
+
+- **Always on:** click the green padlock icon next to the clock. Windows may hide it behind the **^** arrow. The menu has:
+  - **Turn off** and **Turn on**. The icon is gray while the program is off.
+  - **Start with Windows**: untick it if you only want the program when you open it from the Start menu.
+  - **Turn off and exit**: also removes the icon. Open **Tenki's Unblock** from the Start menu to bring it back.
+- **Only when you open it:** close the window to stop it.
+
+If you turn it off but leave **Start with Windows** ticked, it is on again after a restart. To remove the program completely, open **Settings > Apps > Installed apps**.
 
 ## What it does by itself
 
@@ -46,13 +56,13 @@ A blocked site can take a few seconds longer the first time, while the program l
 
 That is the only real connection I have tested so far. It has no site name filter, so I tested that part with a simulated filter on my own computer: four sites that it blocked or broke opened again after 1 to 3 seconds. Please tell me how it works on your connection and I'll add it to this list.
 
-## Send feedback
+## Report a problem
 
-Your feedback helps me improve the program. You can say that it works, report a problem or suggest something.
+Your reports help me improve the program. You can also use this to say that it works or to suggest something.
 
-1. Open **Send feedback** in the Start menu and answer three short questions. If the program's window is open, close it first.
+1. Open **Report a problem** in the Start menu or in the icon's menu and answer three short questions. If the program's window is open, close it first.
 2. The program tests your connection and shows you a report. It lists what is blocked, which methods opened it, and any sites that didn't open while you were using the program.
-3. Press **Enter** to open the feedback page here on GitHub, paste the report with **Ctrl+V** and submit it. You need a GitHub account.
+3. Press **Enter** to open the report page here on GitHub, paste the report with **Ctrl+V** and submit it. You need a GitHub account.
 
 You don't need to write down which sites failed. The program notices them while it runs and keeps the last 20 names in `failed-sites.txt` on your computer. When you make a report, it tries them again, adds only the ones that still don't open, and deletes the list.
 
@@ -63,15 +73,15 @@ The program doesn't send the report by itself. The report has your answers, the 
 - **This is not a VPN.** It doesn't hide your IP address, and your provider can still see which sites you connect to.
 - **It can't open every site.** If your provider blocks a site's IP address, only something like a VPN helps.
 - Your DNS lookups go to AdGuard's non-filtering server, or to Quad9 if AdGuard doesn't answer. These lookups are not encrypted. If neither answers, they go to Cloudflare or Google over HTTPS.
-- It doesn't change your Windows DNS settings. Everything goes back to normal when you close the window or uninstall it.
+- It doesn't change your Windows DNS settings. Everything goes back to normal when you turn it off.
 
 ## If something doesn't work
 
 - **A site still doesn't open:** wait a few seconds and reload the page. If that doesn't help, close your browser completely and open it again, because it may remember the old address.
-- **A game complains:** some anti-cheat systems don't like the WinDivert driver. Close the program (or uninstall it) before you play.
+- **A game complains:** some anti-cheat systems don't like the WinDivert driver, and it stays loaded until the next restart. Untick **Start with Windows** and restart your computer before you play, or uninstall the program.
 - **Your antivirus shows a warning:** WinDivert is often flagged because it can change network packets. All the code is here, and you can build the program yourself (see below).
 
-If these don't help, open **Send feedback** and send me the report.
+If these don't help, open **Report a problem** and send me the report.
 
 ## How it works
 
@@ -110,7 +120,7 @@ Used only for a single site that nothing else opens, because they break many oth
 
 ### Choosing yourself
 
-You don't have to, but you can. The files are in `C:\Program Files\TenkisUnblock`, and changes work after you open the program again. If it is always on, restart the computer.
+You don't have to, but you can. The files are in `C:\Program Files\TenkisUnblock`, and changes work after you turn the program off and on.
 
 - `method.txt`: write one method in it (for example `ttl=5+split`) to use that one on every network.
 - `sites.txt`: one site and its method per line, for example `example.com splitname`. Use `none` to leave a site alone.
@@ -128,7 +138,7 @@ DNS lookups took about 100 ms with it and take about 7 ms with this program.
 
 You don't need to install anything. Click **Code > Download ZIP** and extract it.
 
-- To run it without installing, double-click `TenkisUnblock.cmd`. It compiles the program with the compiler that comes with Windows and opens the window. `send-feedback.cmd` opens the feedback questions.
+- To run it without installing, double-click `TenkisUnblock.cmd`. It compiles the program with the compiler that comes with Windows and opens the window. `send-feedback.cmd` opens **Report a problem**.
 - To make the setup file, run this in the folder: `powershell -ExecutionPolicy Bypass -File build.ps1 -Setup`
 
 ## Credits

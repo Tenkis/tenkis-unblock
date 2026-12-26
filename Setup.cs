@@ -17,15 +17,19 @@ using Microsoft.Win32;
 
 public static class Setup
 {
-    const string Name = "TenkisUnblock", Title = "Tenki's Unblock", Version = "1.0";
+    const string Name = "TenkisUnblock", Title = "Tenki's Unblock", Version = "1.1";
+    const string TrayName = Name + "Tray", StartupKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + Name;
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Name);
     static readonly string Program = Path.Combine(Folder, Name + ".exe");
+    static readonly string TrayProgram = Path.Combine(Folder, TrayName + ".exe");  // the icon next to the clock
     static readonly string Uninstaller = Path.Combine(Folder, "Uninstall.exe");
     static readonly string Menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Title);
     static readonly string[] Files = { Name + ".exe", "WinDivert.dll", "WinDivert64.sys", "WinDivert-LICENSE.txt" };
     // Written by the program while it runs.
-    static readonly string[] Data = { "networks.txt", "sites.txt", "failed-sites.txt", "feedback.txt", "method.txt" };
+    static readonly string[] Data = { "networks.txt", "sites.txt", "failed-sites.txt", "report.txt", "feedback.txt", "method.txt" };
+    // The names of our shortcuts; version 1.0 had "Send feedback".
+    const string Report = "Report a problem", OldReport = "Send feedback";
     static bool quiet;
 
     public static int Main(string[] args)
@@ -64,7 +68,7 @@ public static class Setup
         Console.WriteLine("   It opens websites your internet provider blocks. It is not a VPN and does not");
         Console.WriteLine("   change your Windows settings. You can remove it in Settings > Apps.\n");
         Console.WriteLine("   How do you want to use it?\n");
-        Console.WriteLine("     1  Always on: starts with Windows and works in the background");
+        Console.WriteLine("     1  Always on: starts with Windows, turn it off with the icon next to the clock");
         Console.WriteLine("     2  Only when I open it: works while its window is open\n");
         Console.Write("   Press 1 or 2: ");
         for (; ; )
@@ -88,15 +92,18 @@ public static class Setup
     {
         if (RuntimeArchitecture() != "AMD64") throw new Exception("This program needs 64-bit Windows on an Intel or AMD processor.");
         CloseWindow();
+        RemoveTray();
         RemoveService();
         Console.WriteLine("   Copying files to " + Folder);
         Directory.CreateDirectory(Folder);
         foreach (string f in Files) Extract(f);
+        if (always) Extract(TrayName + ".exe");
         File.Copy(Assembly.GetExecutingAssembly().Location, Uninstaller, true);
 
         Directory.CreateDirectory(Menu);
-        Shortcut(Title, Program, "", "Opens blocked websites");
-        Shortcut("Send feedback", Program, "feedback", "Tell the maker of " + Title + " whether it works");
+        Shortcut(Title, always ? TrayProgram : Program, "", "Opens blocked websites");
+        Shortcut(Report, Program, "feedback", "Tests your connection and prepares a report");
+        File.Delete(Path.Combine(Menu, OldReport + ".lnk"));
         using (RegistryKey k = Registry.LocalMachine.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", Title);
@@ -115,16 +122,22 @@ public static class Setup
             Sc("create " + Name + " binPath= \"\\\"" + Program + "\\\"\" start= auto depend= BFE DisplayName= \"" + Title + "\"");
             Sc("description " + Name + " \"Opens blocked websites (handles DNS queries and the first packet of each connection).\"");
             Sc("failure " + Name + " reset= 86400 actions= restart/5000/restart/15000/restart/60000");
+            // The Windows default, plus: people who use this computer (IU) may start (RP) and stop (WP)
+            // the service, so the icon works without an administrator prompt. They can't change it.
+            Sc("sdset " + Name + " D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPWPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)");
             using (var s = new ServiceController(Name))
             {
                 s.Start();
                 s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
             }
+            using (RegistryKey k = Registry.LocalMachine.CreateSubKey(StartupKey)) k.SetValue(Name, "\"" + TrayProgram + "\" /login");
+            // Through Explorer, so the icon does not get the administrator rights of the setup.
+            Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + TrayProgram + "\"").Dispose();
         }
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine("\n   DONE");
         Console.ResetColor();
-        Console.WriteLine(always ? "   It is working now and starts with Windows. You don't need to open anything."
+        Console.WriteLine(always ? "   It is working now and starts with Windows. To turn it off, click its icon next to\n   the clock (it may be behind the ^ arrow)."
             : "   Open \"" + Title + "\" from the Start menu when you need it.");
         Console.WriteLine("   If a site was open or failed before, restart your browser.");
         string other = new[] { "goodbyedpi", "winws", "winws2", "ciadpi" }.FirstOrDefault(n => Process.GetProcessesByName(n).Length > 0);
@@ -134,9 +147,10 @@ public static class Setup
     static void Remove()
     {
         CloseWindow();
+        RemoveTray();
         RemoveService();
         UnloadDriver();
-        foreach (string f in new[] { Title, "Send feedback" }) File.Delete(Path.Combine(Menu, f + ".lnk"));
+        foreach (string f in new[] { Title, Report, OldReport }) File.Delete(Path.Combine(Menu, f + ".lnk"));
         if (Directory.Exists(Menu) && !Directory.EnumerateFileSystemEntries(Menu).Any()) Directory.Delete(Menu);
         foreach (string f in Files.Concat(Data))
         {
@@ -168,6 +182,19 @@ public static class Setup
             if (i == 0) Console.WriteLine("   Close the " + Title + " window to continue...");
             Thread.Sleep(500);
         }
+    }
+
+    // Closes the icon next to the clock and removes it from startup.
+    static void RemoveTray()
+    {
+        using (RegistryKey k = Registry.LocalMachine.OpenSubKey(StartupKey, true)) if (k != null) k.DeleteValue(Name, false);
+        EventWaitHandle close;
+        if (EventWaitHandle.TryOpenExisting(TrayName + "Close", out close)) using (close) close.Set();
+        for (int i = 0; i < 12 && Process.GetProcessesByName(TrayName).Length > 0; i++) Thread.Sleep(250);
+        // Icons of other people who are signed in to this computer.
+        foreach (Process p in Process.GetProcessesByName(TrayName))
+            using (p) try { p.Kill(); p.WaitForExit(3000); } catch (InvalidOperationException) { }
+        if (File.Exists(TrayProgram)) Retry(() => File.Delete(TrayProgram));
     }
 
     static void RemoveService()
